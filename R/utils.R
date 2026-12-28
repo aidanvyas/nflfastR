@@ -332,7 +332,6 @@ as_pbp_dt <- function(df) {
 utils::globalVariables(
   c(
     "..by",
-    "..chr",
     "..drive_cols",
     "..grp_vctr",
     "..stat_cols",

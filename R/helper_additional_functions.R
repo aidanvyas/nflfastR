@@ -74,9 +74,19 @@ clean_pbp <- function(pbp, ...) {
       )
     )
     data.table::set(d, j = "success", value = as.numeric(d$epa > 0))
-    new_cols <- extract_name_and_number(d$desc, pass_finder, "passer")
+    new_cols <- extract_name_and_number(
+      d$desc,
+      pass_finder,
+      pass_words,
+      "passer"
+    )
     data.table::set(d, j = names(new_cols), value = new_cols)
-    new_cols <- extract_name_and_number(d$desc, rush_finder, "rusher")
+    new_cols <- extract_name_and_number(
+      d$desc,
+      rush_finder,
+      rush_words,
+      "rusher"
+    )
     data.table::set(d, j = names(new_cols), value = new_cols)
     #get rusher_player_name as a measure of last resort
     #finds things like aborted snaps and "F.Last to NYG 44."
@@ -367,8 +377,10 @@ clean_pbp <- function(pbp, ...) {
 big_parser <- "(?<=)[A-Z][A-z]*+(\\.|\\s)+[A-Z][A-z]*+\\'*\\-*[A-Z]*+[a-z]*+(\\s((Jr.)|(Sr.)|I{2,3})|(IV))?"
 # maybe some spaces and letters, and then a rush direction unless they fumbled
 rush_finder <- "(?=\\s*[a-z]*+\\s*((FUMBLES) | (left end)|(left tackle)|(left guard)|(up the middle)|(right guard)|(right tackle)|(right end)))"
+rush_words <- "FUMBLES | left end|left tackle|left guard|up the middle|right guard|right tackle|right end"
 # maybe some spaces and letters, and then pass / sack / scramble
 pass_finder <- "(?=\\s*[a-z]*+\\s*(( pass)|(sack)|(scramble)))"
+pass_words <- " pass|sack|scramble"
 # to or for, maybe a jersey number (a group) and a dash. Not a lookbehind,
 # because that is tried at every position of the description, which is slow
 receiver_finder <- "(?:to|for)\\s([:digit:]{0,2})-?"
@@ -382,15 +394,22 @@ number_parser <- "((?<=)[:digit:]{1,2}(-))?"
 # <prefix>_jersey_number.
 # The name is the same as with the pattern '{big_parser}{finder}' because the
 # optional number in front can only match digits and a dash.
-extract_name_and_number <- function(desc, finder, prefix) {
+# Most descriptions don't have any of the words that the finder looks for, which
+# is much faster to check, so the names are only searched in the others.
+extract_name_and_number <- function(desc, finder, words, prefix) {
+  rows <- which(stringi::stri_detect_regex(desc, words))
   # number_parser has 2 groups, so the name is the 3rd group (4th column)
   m <- stringi::stri_match_first_regex(
-    desc,
+    desc[rows],
     paste0(number_parser, "(", big_parser, ")", finder)
   )
   out <- list(
-    m[, 4],
-    as.integer(stringi::stri_extract_first_regex(m[, 2], "[:digit:]*"))
+    rep(NA_character_, length(desc)),
+    rep(NA_integer_, length(desc))
+  )
+  out[[1]][rows] <- m[, 4]
+  out[[2]][rows] <- as.integer(
+    stringi::stri_extract_first_regex(m[, 2], "[:digit:]*")
   )
   names(out) <- c(prefix, paste0(prefix, "_jersey_number"))
   out

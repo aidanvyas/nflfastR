@@ -38,7 +38,11 @@ add_nflscrapr_mutations <- function(pbp) {
   }
   kick_yards <- "(?<=kicks )[:alpha:]{1,}.[:alpha:]{1,}(?= yards)"
   d[
-    stringi::stri_detect_regex(play_description, kick_yards),
+    # without the lookbehind, which is slow
+    stringi::stri_detect_regex(
+      play_description,
+      "kicks [:alpha:]{1,}.[:alpha:]{1,}(?= yards)"
+    ),
     play_description := stringi::stri_replace_first_regex(
       play_description,
       kick_yards,
@@ -101,10 +105,12 @@ add_nflscrapr_mutations <- function(pbp) {
   # Extract the penalty type (NA for plays without penalty):
   d[
     penalty == 1,
-    penalty_type := play_description |>
-      stringi::stri_extract_first_regex(
-        "(?<=PENALTY on .{1,50}, ).{1,50}(?=, [0-9]{1,2} yard)"
-      ) |>
+    # a group instead of a lookbehind, because that is tried at every position
+    # of the description, which is slow
+    penalty_type := stringi::stri_match_first_regex(
+      play_description,
+      "PENALTY on .{1,50}?, (.{1,50})(?=, [0-9]{1,2} yard)"
+    )[, 2] |>
       # Face Mask penalties include the yardage as string (either 5 Yards or 15 Yards)
       # We remove the 15 Yards part and just keep the additional info if it's a
       # 5 yard Face Mask penalty

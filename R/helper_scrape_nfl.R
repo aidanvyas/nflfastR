@@ -445,7 +445,7 @@ fix_posteams <- function(pbp) {
 normalize_raw_columns <- function(dt) {
   is_chr <- vapply(dt, is.character, logical(1))
   for (j in which(!is_chr)) {
-    x <- dt[[j]]
+    x <- .subset2(dt, j)
     if (is.logical(x) || is.integer(x)) {
       data.table::set(dt, j = j, value = as.numeric(x))
     } else if (is.factor(x)) {
@@ -458,7 +458,7 @@ normalize_raw_columns <- function(dt) {
   # write the columns that contain a string that changed.
   chr <- which(is_chr)
   n <- nrow(dt)
-  strings <- unlist(dt[, ..chr], use.names = FALSE)
+  strings <- unlist(.subset(dt, chr), use.names = FALSE)
   distinct <- unique(strings)
   # squish() also turns line breaks into blanks
   cleaned <- squish(team_name_fn(distinct))
